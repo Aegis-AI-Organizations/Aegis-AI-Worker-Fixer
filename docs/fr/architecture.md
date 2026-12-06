@@ -1,53 +1,16 @@
-# 🚑 Architecture du Fixer : Remédiation Sécurité Automatisée
+# Architecture du worker Fixer
 
-Le **Worker Fixer Aegis AI** est le "Moteur de Remédiation" de la plateforme. Écrit en **Go** pour son intégration native avec l'outillage cloud-native et les contrôleurs Git, il répare automatiquement les faiblesses de sécurité identifiées dans l'infrastructure cible.
+Le Fixer est une **bibliothèque Go prototype**, pas un moteur de remédiation autonome déployé. L'exécutable n'affiche que des messages de démarrage, et aucun worker Temporal n'est raccordé.
 
----
+## Ce que fait la bibliothèque
 
-## 🏗️ Principes de Conception de Base
+Pour un dépôt et une vulnérabilité, elle peut cloner le dépôt, appliquer l'un des **deux** patchs de remplacement SQL pris en charge, valider le résultat via une interface de scanner injectée, committer, pousser et ouvrir une pull request ou merge request. Des fournisseurs GitHub et GitLab existent, mais rien ne les raccorde à l'exécution. Les résultats sont `pr_opened` ou `failed_validation`, avec la branche, l'URL de la pull request et des logs.
 
-Le Worker Fixer est conçu pour l'**automatisation**, la **sécurité** et la **réconciliation** :
+## Non implémenté
 
-1. **Intégration GitOps** : Génère automatiquement des Pull Requests (PR) avec des correctifs de sécurité, s'intégrant parfaitement dans les flux CI/CD existants du client.
-2. **Réconciliation d'État** : Détecte la dérive de configuration et applique des correctifs à chaud (hotfixes) non bloquants aux manifestes Kubernetes et aux états Terraform.
-3. **Orchestration Interne** : Gérée par le `Aegis-AI-Brain` via **Temporal**, garantissant que les actions de remédiation sont idempotentes et peuvent être réessayées en toute sécurité en cas d'échec.
+- moteurs de hotfix Terraform, CloudFormation ou Kubernetes et réconciliation de dérive ;
+- un scanner embarqué (c'est une interface) ;
+- une piste d'audit cryptographique ou une garantie d'idempotence ;
+- une intégration KEDA, RBAC ou gestionnaire de secrets (toute affirmation de ce type n'est pas vérifiée).
 
----
-
-## 🔐 Sécurité et Contrôle d'Accès (RBAC)
-
-Étant donné que ces workers modifient l'état de l'infrastructure, ils fonctionnent sous des contraintes de sécurité strictes.
-
-- **RBAC au Moindre Privilège** : Chaque pod Fixer se voit attribuer un **ServiceAccount** limité avec des permissions RBAC localisées, autorisé uniquement à modifier les ressources explicitement marquées pour la remédiation.
-- **Pistes d'Audit** : Chaque action (création de PR, mise à jour de manifeste) est enregistrée cryptographiquement pour fournir un historique complet des efforts de remédiation.
-- **Gestion Sécurisée des Secrets** : Les jetons Git et les identités de déploiement sont injectés via **Infisical**/Secrets Kubernetes et ne sont jamais persistés sur le disque.
-
----
-
-## 🌊 Mise à l'Échelle Dynamique (KEDA)
-
-Le pool Fixer est géré par **KEDA** (Kubernetes Event-Driven Autoscaling) pour gérer efficacement les retards de remédiation :
-
-- **Mise à l'Échelle Pilotée par la Demande** : Ajuste le nombre de réplicas en fonction du nombre de tâches de "Remédiation" actives dans le cluster Temporal.
-- **Scale-to-Zero (Mise à l'échelle vers zéro)** : Lorsqu'aucune action de remédiation n'est en attente, le pool se réduit à **0 réplica**, minimisant les coûts opérationnels.
-
----
-
-## 🛰️ Capacités de Remédiation
-
-Le worker cible plusieurs couches de la pile :
-- **Logique Applicative** : Génération de correctifs pour les vulnérabilités web courantes (SQLi, XSS).
-- **Infrastructure-as-Code** : Correction des mauvaises configurations Terraform ou CloudFormation.
-- **Ressources Kubernetes** : Mise à jour des `NetworkPolicies`, `SecurityContexts` et `PodDisruptionBudgets`.
-
-```mermaid
-graph LR
-    Brain([Orchestrateur Brain]) -- "Tâche Fix" --> Fixer[Fixer Worker (Go)]
-    Fixer -- "Générer correctif" --> Logic[Logique de Remédiation]
-    Logic -- "PR" --> Git[Client GitHub/GitLab]
-    Logic -- "Patch" --> K8s[Client Cluster K8s]
-```
-
----
-
-*Remédiation et Automatisation Aegis AI — 2026*
+L'implémentation clone dans des répertoires temporaires : ne supposez pas que les secrets ne touchent jamais le disque.
